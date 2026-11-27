@@ -287,7 +287,19 @@ async function processQueue(){
   renderUpload();
   const done = S.upload.filter(u => u.status === 'done').length;
   const failed = S.upload.filter(u => u.status === 'error').length;
-  if (done || failed) showToast(`추출 완료 ${done}건${failed ? ` · 실패 ${failed}건` : ''}`, failed ? 'err' : 'ok');
+  if (!done && !failed) return;
+  if (!done){
+    showToast(`업로드한 파일을 추출하지 못했습니다 (${failed}건)`, 'err');
+    return;
+  }
+  // 100% 완료 → 사용자가 멈춰 서지 않도록 잠시 뒤 대장 탭으로 자동 이동.
+  // 실패·제외된 파일이 있을 때만 토스트로 알린다.
+  if (failed) showToast(`추출 완료 ${done}건 · 실패 ${failed}건`, 'err');
+  setTimeout(() => {
+    if (S.route !== 'upload' || S.processing) return;
+    if (S.upload.some(u => u.status === 'queued' || u.status === 'reading')) return;
+    navigate('ledger');
+  }, 400);
 }
 
 async function processOne(item){
@@ -808,6 +820,7 @@ function isDuplicate(doc){
 function isValidNo(no){ return !!formatSubmission(no); }
 
 function renderStamp(){
+  clearTimeout(previewTimer); previewTimer = null;   // 예약된 다시 그리기가 새 캔버스를 덮지 않게
   const view = $('#view-stamp');
   const targets = stampTargets();
   const withBytes = targets.filter(d => S.bytes.has(d.id));
@@ -977,6 +990,7 @@ let previewTimer = null;
 function scheduleRedraw(){
   clearTimeout(previewTimer);
   previewTimer = setTimeout(() => {
+    previewTimer = null;
     const view = $('#view-stamp');
     const canvas = view && $('#stampCanvas', view);
     const target = stampTargets().find(d => S.bytes.has(d.id));
@@ -984,16 +998,26 @@ function scheduleRedraw(){
   }, 200);
 }
 
+// 미리보기 요청 시퀀스 — 늦게 끝난 옛 요청이 최신 화면을 덮어쓰지 않게 한다.
+let previewSeq = 0;
+
 async function drawStampPreview(canvas, doc){
   const bytes = S.bytes.get(doc.id);
   if (!bytes) return;
+  const seq = ++previewSeq;
   const no = formatSubmission(numberFor(doc)) || (numberFor(doc) || 'AA00000-0000000000');
+  const preset = S.stamp.preset, size = S.stamp.size;
   try {
-    const out = await stampPdf(bytes, no, { preset: S.stamp.preset, size: S.stamp.size, custom: S.stamp.custom });
+    const out = await stampPdf(bytes, no, { preset, size, custom: S.stamp.custom });
+    if (seq !== previewSeq) return;               // 더 새 요청이 있으면 그리지 않는다
+    if (canvas.isConnected === false) return;     // 화면이 이미 다시 그려짐
     await renderPage(out.bytes, 1, canvas, 640);
+    if (seq !== previewSeq) return;
     const tag = $('.preview-hint');
     if (tag && !tag.dataset.done){ tag.dataset.done = '1'; }
+    const busy = $('#previewBodyStamp .busy-note'); if (busy) busy.remove();
   } catch(e){
+    if (seq !== previewSeq) return;
     console.warn('미리보기 실패', e);
     const bodyEl = $('#previewBodyStamp');
     if (bodyEl) bodyEl.innerHTML = `<div class="small" style="color:var(--red)">${esc(t('stamp.err'))}: ${esc(isEncryptedError(e) ? t('upload.encrypted') : (e.message || ''))}</div>`;

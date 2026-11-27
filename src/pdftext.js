@@ -147,19 +147,72 @@ export function pageTextLines(page){
   return page.lines.map((l, i)=>({ ...l, page: page.index, lineIndex: i, pageW: page.width, pageH: page.height }));
 }
 
-/** PDF 1쪽을 캔버스에 그린다. */
+// 캔버스별 렌더 상태: 진행 중인 renderTask와 최신 요청 토큰.
+// pdf.js는 같은 캔버스에 render()가 겹치면 'Cannot use the same canvas during multiple
+// render() operations.'로 실패한다. 탭 진입·리사이즈·옵션 연타로 렌더가 겹쳐도
+// ①이전 작업을 취소·대기하고 ②토큰으로 최신 요청만 반영하며 ③실제 그리기는 오프스크린
+// 캔버스에서 끝낸 뒤 화면 캔버스로 복사해, 화면 캔버스에는 pdf.js가 직접 손대지 않게 한다.
+const renderStates = new WeakMap();
+
+function cancelError(e){
+  const name = e && e.name;
+  return name === 'RenderingCancelledException' || /cancel/i.test(String((e && e.message) || ''));
+}
+
+export function cancelRender(canvas){
+  const st = canvas && renderStates.get(canvas);
+  if (!st) return;
+  st.token++;
+  if (st.task){ try { st.task.cancel(); } catch(e){} st.task = null; }
+}
+
+/** PDF 1쪽을 캔버스에 그린다. 겹친 호출은 이전 작업을 취소하고 최신 것만 남긴다. */
 export async function renderPage(bytes, pageNumber, canvas, targetWidth = 760){
+  if (!canvas) return null;
+  let st = renderStates.get(canvas);
+  if (!st){ st = { token: 0, task: null }; renderStates.set(canvas, st); }
+  const token = ++st.token;
+
+  // 같은 캔버스의 이전 렌더가 끝날 때까지 기다린다(취소 후 대기).
+  while (st.task){
+    const prev = st.task;
+    st.task = null;
+    try { prev.cancel(); } catch(e){}
+    try { await prev.promise; } catch(e){ if (!cancelError(e)) { /* 이미 끝난 작업의 오류는 무시 */ } }
+  }
+
   const pdf = await openDoc(bytes);
   try {
+    if (token !== st.token){ return null; }
     const page = await pdf.getPage(pageNumber);
     const base = page.getViewport({ scale: 1 });
     const scale = Math.min(3, Math.max(0.5, targetWidth / base.width));
     const viewport = page.getViewport({ scale });
-    canvas.width = Math.floor(viewport.width);
-    canvas.height = Math.floor(viewport.height);
+    const w = Math.floor(viewport.width), h = Math.floor(viewport.height);
+
+    // 오프스크린 캔버스에 그린다 — 호출마다 새 캔버스라 pdf.js 쪽 충돌이 없다.
+    const off = document.createElement('canvas');
+    off.width = w; off.height = h;
+    const octx = off.getContext('2d');
+    octx.save(); octx.fillStyle = '#fff'; octx.fillRect(0, 0, w, h); octx.restore();
+
+    const task = page.render({ canvasContext: octx, viewport });
+    st.task = task;
+    try {
+      await task.promise;
+    } catch(e){
+      if (cancelError(e)) return null;
+      throw e;
+    } finally {
+      if (st.task === task) st.task = null;
+    }
+    if (token !== st.token){ return null; }        // 더 새 요청이 있으면 이 결과는 버린다
+    if (canvas.isConnected === false){ return null; } // 화면에서 이미 떨어진 캔버스
+
+    canvas.width = w; canvas.height = h;
     const ctx = canvas.getContext('2d');
-    ctx.save(); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height); ctx.restore();
-    await page.render({ canvasContext: ctx, viewport }).promise;
+    ctx.clearRect(0, 0, w, h);
+    ctx.drawImage(off, 0, 0);
     return { width: viewport.width, height: viewport.height };
   } finally {
     try { pdf.destroy(); } catch(e){}
