@@ -1015,7 +1015,6 @@ async function drawStampPreview(canvas, doc){
     if (seq !== previewSeq) return;
     const tag = $('.preview-hint');
     if (tag && !tag.dataset.done){ tag.dataset.done = '1'; }
-    const busy = $('#previewBodyStamp .busy-note'); if (busy) busy.remove();
   } catch(e){
     if (seq !== previewSeq) return;
     console.warn('미리보기 실패', e);
