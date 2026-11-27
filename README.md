@@ -3,7 +3,17 @@
 MSDS(물질안전보건자료) PDF를 브라우저에 끌어다 놓으면 **제출번호·개정일**을 뽑아 대장을 만들고,
 빠진 번호를 첫 쪽에 일괄 각인하고, 현장 게시용 QR 카드를 인쇄하는 **서버 없는 정적 웹앱**입니다.
 
-- 라이브: https://jj10171108-a11y.github.io/msdslog/ (GitHub Pages, `main` 브랜치 `/` 루트)
+- 라이브: https://jj10171108-a11y.github.io/msdslog/ (GitHub Pages, `gh-pages` 브랜치 `/` 루트)
+
+## 배포
+
+GitHub Pages가 **`gh-pages` 브랜치 루트**를 게시합니다. `main`은 개발 브랜치이고,
+반영할 때는 양쪽에 같은 커밋을 올립니다.
+
+```bash
+git push origin main
+git push origin main:gh-pages     # 푸시하면 Pages가 자동으로 다시 빌드합니다
+```
 
 ## 실행
 
