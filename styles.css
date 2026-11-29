@@ -337,6 +337,20 @@ html[lang="ko"] .sitefoot .legal-en{display:none}
 .next-card .u{margin-left:4px; font-size:12px; font-weight:700; color:var(--muted); letter-spacing:0}
 .next-card .nc-d{font-size:12px; color:var(--muted); line-height:1.5}
 
+/* ── 확인 3단계 ──────────────────────────────────────── */
+.s3-title{font-size:11.5px; font-weight:800; color:var(--muted); letter-spacing:.04em; margin:0 0 6px 2px}
+.steps3{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-bottom:14px}
+.steps3 .s3{background:#fff; border:1px solid var(--line); border-radius:9px; padding:10px 13px; display:flex; flex-direction:column; gap:2px}
+.steps3 .s3 b{font-size:12.5px; letter-spacing:-.01em}
+.steps3 .s3 span{font-size:11.5px; color:var(--muted); line-height:1.5}
+@media (max-width:760px){ .steps3{grid-template-columns:1fr} }
+
+/* ── ② 번호 일치 토글 (KMS · 원문) ─────────────────────── */
+table.ledger td.chk2{white-space:nowrap; padding-left:8px; padding-right:8px}
+table.ledger .tog{font-family:inherit; font-size:10.5px; font-weight:700; line-height:1; padding:5px 6px; margin:0 3px 0 0; border-radius:5px; border:1px solid var(--line-2); background:#FCFCFD; color:var(--muted); cursor:pointer; vertical-align:middle}
+table.ledger .tog:hover{border-color:#B2C7E8; color:var(--ink)}
+table.ledger .tog.on{background:var(--green-50); border-color:#A6F4C5; color:#067647}
+
 /* ── 업로드 안내 ──────────────────────────────────────── */
 .tips{display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-top:14px}
 .tip{background:#fff; border:1px solid var(--line); border-radius:9px; padding:13px 15px}

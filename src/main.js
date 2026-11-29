@@ -156,7 +156,7 @@ function renderHome(){
             <div class="mini-ledger">
               <div class="mini-ledger-head"><span class="dots"><i></i><i></i><i></i></span><span>${esc(S.settings.workspaceName || 'MSDS 대장')} · 2026-11-27</span></div>
               <div class="mini-row h"><span>제품명</span><span>제출번호</span><span>상태</span></div>
-              <div class="mini-row"><span class="nm">그린클린 세정제 G-100</span><span class="mono">AA12345-123…</span><span><span class="mini-pill p-green">✓ 확인됨</span></span></div>
+              <div class="mini-row"><span class="nm">그린클린 세정제 G-100</span><span class="mono">AA12345-123…</span><span><span class="mini-pill p-green">✓ ① 형식 통과</span></span></div>
               <div class="mini-row"><span class="nm">본드픽스 접착제 B-20</span><span class="mono">—</span><span><span class="mini-pill p-red">× 번호 없음</span></span></div>
               <div class="mini-row"><span class="nm">코트실 코팅제 C-7</span><span class="mono">—</span><span><span class="mini-pill p-red">× 번호 없음</span></span></div>
               <div class="mini-row"><span class="nm">우드락 접착제 W-3</span><span class="mono">AB00001-000…</span><span><span class="mini-pill p-amber">! 12개월+</span></span></div>
@@ -515,10 +515,17 @@ function renderLedger(){
         </div>
       </div>
 
+      <div class="s3-title">${esc(t('ledger.stepsTitle'))}</div>
+      <div class="steps3">
+        <div class="s3"><b>${esc(t('ledger.step1'))}</b><span>${esc(t('ledger.step1d'))}</span></div>
+        <div class="s3"><b>${esc(t('ledger.step2'))}</b><span>${esc(t('ledger.step2d'))}</span></div>
+        <div class="s3"><b>${esc(t('ledger.step3'))}</b><span>${esc(t('ledger.step3d'))}</span></div>
+      </div>
+
       <div class="statgrid">
         <div class="stat"><div class="lab">${esc(t('ledger.total'))}</div><div class="val">${counts.total}<small>${esc(t('unit.products'))}</small></div></div>
         <div class="stat red"><div class="lab">● ${esc(t('ledger.missing'))}</div><div class="val">${counts.missing}<small>${esc(t('unit.cases'))}</small></div></div>
-        <div class="stat red"><div class="lab">● ${esc(t('ledger.old'))}</div><div class="val">${counts.old36}<small>${esc(t('unit.cases'))}</small></div></div>
+        <div class="stat red"><div class="lab" title="${esc(t('ledger.oldNote'))}">● ${esc(t('ledger.old'))}</div><div class="val">${counts.old36}<small>${esc(t('unit.cases'))}</small></div></div>
         <div class="stat green"><div class="lab">✓ ${esc(t('ledger.ok'))}</div><div class="val">${counts.ok}<small>${esc(t('unit.cases'))}</small></div></div>
       </div>
 
@@ -553,7 +560,7 @@ function renderLedger(){
         ${S.docs.length ? `
         <div class="table-wrap">
           <table class="ledger">
-            <colgroup><col style="width:34px"/><col style="width:25%"/><col style="width:19%"/><col style="width:184px"/><col style="width:108px"/><col style="width:156px"/><col style="width:62px"/><col style="width:58px"/></colgroup>
+            <colgroup><col style="width:34px"/><col style="width:24%"/><col style="width:18%"/><col style="width:184px"/><col style="width:100px"/><col style="width:156px"/><col style="width:100px"/><col style="width:58px"/></colgroup>
             <thead><tr>
               <th><input type="checkbox" class="checkbox" id="checkAll" ${rows.length && rows.every(d => S.selection.has(d.id)) ? 'checked' : ''} /></th>
               <th>${esc(t('ledger.product'))}</th>
@@ -561,7 +568,7 @@ function renderLedger(){
               <th>${esc(t('ledger.no'))}</th>
               <th>${esc(t('ledger.revision'))}</th>
               <th>${esc(t('ledger.status'))}</th>
-              <th>${esc(t('ledger.check'))}</th>
+              <th title="${esc(t('ledger.step2d'))}">${esc(t('ledger.check'))}</th>
               <th>${esc(t('ledger.source'))}</th>
             </tr></thead>
             <tbody>${rows.map(d => ledgerRow(d, now)).join('')}</tbody>
@@ -627,6 +634,13 @@ function renderLedger(){
       d.verifiedAt = d.verified ? Date.now() : null;
       persist(d); renderLedger();
     };
+    const srcVerify = $('[data-srcverify]', tr);
+    if (srcVerify) srcVerify.onclick = () => {
+      const d = docById(id);
+      d.sourceVerified = !d.sourceVerified;
+      d.sourceVerifiedAt = d.sourceVerified ? Date.now() : null;
+      persist(d); renderLedger();
+    };
     const src = $('[data-source]', tr);
     if (src) src.onclick = () => openSource(id, src.dataset.source);
   });
@@ -655,7 +669,7 @@ function ledgerRow(d, now){
   const st = docStatus(d);
   const meta = statusMeta(st);
   const issues = docIssues(d, now);
-  const issueTip = issues.map(i => t('issue.' + i.type)).join(' · ');
+  const issueTip = issues.map(i => t('issue.' + i.type)).join(' · ') + (st === 'old_36' ? ' — ' + t('issue.old36note') : '');
   const secondary = issues.filter(i => {
     if (st === 'missing_no' && i.type === 'missing') return false;
     if (st === 'old_36' && i.type === 'old36') return false;
@@ -679,14 +693,18 @@ function ledgerRow(d, now){
     </td>
     <td>${cell('companyName', d.companyName, 'trunc')}</td>
     <td>${cell('submissionNo', d.submissionNo, 'mono nonwrap')}
-      ${invalidNo ? `<span class="cell-sub" style="color:var(--amber)">형식 불일치</span>` : d.submissionNoPosition === 'body' ? `<span class="cell-sub">본문 중간</span>` : ''}
+      ${invalidNo ? `<span class="cell-sub" style="color:var(--amber)">① 형식 불일치</span>` : d.submissionNo ? `<span class="cell-sub" style="color:#067647">① 형식 통과</span>` : ''}
+      ${d.submissionNo && d.submissionNoPosition === 'body' ? `<span class="cell-sub">본문 중간</span>` : ''}
     </td>
     <td>${cell('revisionDate', d.revisionDate, 'nonwrap')}</td>
     <td>
       <span class="badge ${meta.cls}" title="${esc(issueTip)}">${meta.icon} ${esc(t('status.' + st))}</span>
       ${secondary.length ? `<span class="cell-sub issue-line" title="${esc(issueTip)}"><i class="issue-dot ${secondary.some(i => i.severity === 'red') ? '' : 'amber'}"></i>${esc(t('issue.' + secondary[0].type))}${secondary.length > 1 ? ' +' + (secondary.length - 1) : ''}</span>` : ''}
     </td>
-    <td><button class="btn btn-ghost btn-sm" data-verify title="${esc(d.verified ? t('ledger.confirmed') : t('ledger.confirm'))}">${d.verified ? '<span style="color:var(--green);font-weight:800">✓</span>' : '<span class="muted">○</span>'}</button></td>
+    <td class="chk2">
+      <button class="tog ${d.verified ? 'on' : ''}" data-verify title="${esc(d.verified ? t('ledger.kmsOn') + (d.verifiedAt ? ' · ' + new Date(d.verifiedAt).toISOString().slice(0, 10) : '') : t('ledger.kmsTip'))}">${esc(t('ledger.kms'))}</button>
+      <button class="tog ${d.sourceVerified ? 'on' : ''}" data-srcverify title="${esc(d.sourceVerified ? t('ledger.srcOn') + (d.sourceVerifiedAt ? ' · ' + new Date(d.sourceVerifiedAt).toISOString().slice(0, 10) : '') : t('ledger.srcTip'))}">${esc(t('ledger.src'))}</button>
+    </td>
     <td><button class="btn btn-ghost btn-sm" data-source="${d.sources && d.sources.product ? 'product' : (d.sources && d.sources.submission ? 'submission' : '')}" ${(d.sources && Object.keys(d.sources).length) ? '' : 'disabled'}>${esc(t('ledger.source'))}</button></td>
   </tr>`;
 }
@@ -856,6 +874,11 @@ function renderStamp(){
           <span class="badge badge-review">${esc(t('stamp.target'))} ${targets.length}</span>
           ${S.selection.size ? `<button class="btn btn-ghost btn-sm" id="clearSel">선택 해제</button>` : ''}
         </div>
+      </div>
+
+      <div class="tips" style="margin:0 0 14px; grid-template-columns:repeat(2,1fr)">
+        <div class="tip"><b>${esc(t('stamp.precheckT'))}</b><span>${esc(t('stamp.precheckB'))}</span></div>
+        <div class="tip"><b>${esc(t('tip3t'))}</b><span>${esc(t('tip3b'))}</span></div>
       </div>
 
       ${hasAny ? `
@@ -1090,7 +1113,7 @@ function renderQr(){
           <div class="qc-name">${esc(d.productName || '(제품명 미확인)')}</div>
           <div class="qc-co">${esc(d.companyName || '')}</div>
           <div class="qc-no" ${d.submissionNo ? '' : 'style="color:var(--red);font-weight:600"'}>${esc(no)}</div>
-          <div class="qc-meta"><span>최종개정 <b>${esc((d.revisionDate || '미확인').replace(/-/g, '.'))}</b></span><span>${esc(t('qr.checked'))} <b>${(d.verifiedAt ? new Date(d.verifiedAt).toISOString().slice(0, 10) : today().replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3')).replace(/-/g, '.')}</b></span></div>
+          <div class="qc-meta"><span>최종개정 <b>${esc((d.revisionDate || '미확인').replace(/-/g, '.'))}</b></span><span>${esc(t('qr.checked'))} <b>${d.verifiedAt ? new Date(d.verifiedAt).toISOString().slice(0, 10).replace(/-/g, '.') : '미확인'}</b></span></div>
           <button class="btn btn-ghost btn-sm" style="margin-top:6px;padding-left:0" data-copy="${esc(url)}">${esc(t('qr.copy'))}</button>
         </div>
       </div>

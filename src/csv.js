@@ -8,7 +8,7 @@ function cell(v){
 }
 
 export function ledgerCsv(docs, statusLabel, now = new Date()){
-  const head = ['제품명','회사명','제출번호(17자리)','제출번호 위치','최종개정일','개정 경과(개월)','상태','확인여부','비공개 승인번호','CAS','파일명','쪽수','비고'];
+  const head = ['제품명','회사명','제출번호(17자리)','제출번호 위치','최종개정일','개정 경과(개월)','상태','번호 일치 확인(KMS)','원문 대조','비공개 승인번호','CAS','파일명','쪽수','비고'];
   const rows = [head];
   for (const d of docs){
     const m = monthsBetween(d.revisionDate, now);
@@ -20,7 +20,8 @@ export function ledgerCsv(docs, statusLabel, now = new Date()){
       d.revisionDate || '미확인',
       m === null ? '' : m,
       statusLabel(d),
-      d.verified ? '확인됨' : '확인 필요',
+      d.verified ? '확인 ' + new Date(d.verifiedAt || Date.now()).toISOString().slice(0, 10) : '미확인',
+      d.sourceVerified ? '확인 ' + new Date(d.sourceVerifiedAt || Date.now()).toISOString().slice(0, 10) : '미확인',
       d.confidentialityNo || '',
       (d.casList || []).join(' '),
       d.fileName || '',

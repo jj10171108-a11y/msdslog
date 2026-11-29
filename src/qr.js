@@ -56,7 +56,7 @@ function cardHtml(doc, qr, checkedAt){
         <div class="pc-no ${missing ? 'missing' : ''}">${esc(no)}</div>
         <div class="pc-meta">
           <span>최종개정 <b>${esc(dots(doc.revisionDate))}</b></span>
-          <span>확인일 <b>${esc(dots(checkedAt))}</b></span>
+          <span>번호 일치 <b>${esc(doc.verifiedAt ? dots(new Date(doc.verifiedAt).toISOString().slice(0, 10)) : '미확인')}</b></span>
         </div>
       </div>
       <div class="pc-legal"><span class="pc-disclaimer">${esc(DISCLAIMER)}</span><br/>${esc(LEGAL_SHORT)}</div>
